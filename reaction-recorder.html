@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reaction recorder</title>
+<meta name="claude:search" content="A recording studio for reaction videos. Turn on your camera, open a video from your computer, and it plays in a picture-in-picture window over your live shot. Drag it, resize it, pause and play it while you talk, record the whole thing in wide or vertical 1080p, then download one video file. Dark studio look with a large preview and a control deck. Also called a react cam, picture-in-picture recorder or duet recorder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#191a1c;--deck:#242528;--key:#34363a;--key2:#43464b;--ink:#f5f4f1;--dim:#b3b4b6;--blue:#3b8cff;--rec:#ff3f30}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Archivo,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template:"top" auto "main" minmax(0,1fr) "deck" auto/minmax(0,1fr);overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--key);cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){background:var(--key2)}
+button:disabled,select:disabled,input:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.go{background:var(--blue);color:#06152c;font-weight:650}
+button.go:hover:not(:disabled){background:#62a4ff}
+
+header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px}
+h1{font-size:19px;font-weight:650;font-stretch:112%;margin:0 auto 0 0}
+.seg{display:flex;background:var(--deck);border-radius:10px;padding:3px}
+.seg button{min-height:38px;background:none;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--key2);color:var(--ink)}
+
+main{grid-area:main;container-type:size;display:grid;place-items:center;margin:0 16px}
+#stage{--r:1.77778;position:relative;aspect-ratio:var(--r);width:min(100cqw,calc(100cqh*var(--r)));background:#0c0d0e;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{display:block;width:100%;height:100%}
+#pip{position:absolute;outline:2px solid var(--blue);cursor:grab;touch-action:none}
+#pip:active{cursor:grabbing}
+#pip:focus-visible{outline-width:4px}
+#pip i{position:absolute;width:28px;height:28px;margin:-14px}
+#pip i::after{content:"";position:absolute;inset:8px;background:#fff;border:2px solid var(--blue)}
+#pip i:nth-of-type(1){left:0;top:0;cursor:nwse-resize}
+#pip i:nth-of-type(2){left:100%;top:0;cursor:nesw-resize}
+#pip i:nth-of-type(3){left:0;top:100%;cursor:nesw-resize}
+#pip i:nth-of-type(4){left:100%;top:100%;cursor:nwse-resize}
+#big{position:absolute;inset:0;margin:auto;width:56px;height:56px;border-radius:50%;background:#000a;display:grid;place-items:center;pointer-events:none}
+#big svg{width:26px;fill:#fff}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:min(44cqh,240px);font-weight:700;font-stretch:112%;text-shadow:0 4px 40px #0009;pointer-events:none}
+#live{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;background:var(--rec);color:#240300;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+#live::before{content:"";width:10px;height:10px;border-radius:50%;background:#240300}
+#msg{position:absolute;left:14px;right:14px;top:14px;margin:auto;width:fit-content;max-width:560px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:#fff;color:#16171a;box-shadow:0 8px 30px #0007;z-index:5}
+#msg span{flex:1 1 200px}
+#msg button{background:#e4e5e7;min-height:40px}
+#msg button:first-of-type{background:var(--blue);color:#06152c;font-weight:650}
+.over{position:absolute;inset:0;display:grid}
+#start svg{position:absolute;inset:0;width:100%;height:100%}
+#start div{position:relative;align-self:end;justify-self:center;text-align:center;margin:16px;padding:16px 20px;border-radius:12px;background:#191a1cf2;max-width:420px}
+#start p{margin:0 0 12px}
+#next{position:absolute;left:0;right:0;bottom:6%;margin:auto;width:fit-content}
+#drop{position:absolute;inset:0;place-items:center;border:4px dashed var(--blue);border-radius:12px;background:#0c0d0ecc;font-size:22px;font-weight:650}
+.drag #drop{display:grid}#drop{display:none}
+.tall #artpip{transform:translate(330px,-40px) scale(.62)}
+
+footer{grid-area:deck;display:grid;gap:12px;padding:14px 16px 16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.clip{flex-wrap:nowrap}
+#play{width:52px;min-height:52px;border-radius:50%;padding:0;flex:none;display:grid;place-items:center;background:var(--ink)}
+#play:hover:not(:disabled){background:#fff}
+#play svg{width:22px;fill:#191a1c}
+.t{font-variant-numeric:tabular-nums;color:var(--dim);font-size:15px;flex:none}
+#seek{flex:1 1 60px}
+input[type=range]{accent-color:var(--blue);height:44px;margin:0;cursor:pointer}
+label{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:15px}
+label input[type=range]{width:96px}
+select{height:44px;border:0;border-radius:10px;background:var(--key);padding:0 10px;max-width:190px;text-overflow:ellipsis}
+.tog[aria-pressed=true]{background:var(--blue);color:#06152c;font-weight:650}
+#level{width:64px;height:8px;border-radius:4px;background:var(--key);overflow:hidden;flex:none}
+#level b{display:block;height:100%;width:100%;background:var(--ink);transform:scaleX(0);transform-origin:0 0}
+#rec{margin-left:auto;min-height:52px;padding:0 24px;border-radius:26px;background:var(--rec);color:#240300;font-weight:700}
+#rec:hover:not(:disabled){background:#ff6a5e}
+[data-mode=rec] #rec,[data-mode=count] #rec{background:var(--ink);color:#191a1c}
+.tip{margin:0;color:var(--dim);font-size:14px}
+
+@media(min-width:900px){
+ body.tall{grid-template:"top top" auto "main deck" minmax(0,1fr)/minmax(0,1fr) 380px}
+ body.tall main{margin-bottom:16px}
+ body.tall footer{align-content:end;overflow:auto}
+ body.tall .clip{flex-wrap:wrap}
+ body.tall #seek{order:-1;flex-basis:100%}
+ body.tall select{max-width:none;flex:1}
+ body.tall .set label:has(select){flex:1 1 100%}
+ body.tall #rec{margin:0;width:100%}
+}
+@media(max-width:640px){
+ .clip{flex-wrap:wrap}#seek{order:-1;flex-basis:100%}
+ select{max-width:none;flex:1}.set label:has(select){flex:1 1 100%}
+ #rec{margin:0;width:100%}
+ body{overflow:auto;grid-template-rows:auto minmax(300px,1fr) auto}
+}
+
+#review{position:fixed;inset:0;z-index:10;background:var(--bg);display:grid;grid-template-rows:minmax(0,1fr) auto;gap:16px;padding:16px}
+#review video{width:100%;height:100%;object-fit:contain;background:#0c0d0e;border-radius:12px}
+#review .row{max-width:1100px;width:100%;margin:auto}
+#name{flex:1 1 220px;height:48px;border:0;border-radius:10px;background:var(--key);padding:0 14px}
+#wait{position:fixed;inset:0;z-index:11;background:var(--bg);display:grid;place-content:center;gap:14px;justify-items:center;font-size:22px;font-weight:650}
+progress{width:min(320px,70vw);accent-color:var(--blue)}
+.src{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body data-mode="off">
+<header>
+  <h1>Reaction recorder</h1>
+  <div class="seg" role="group" aria-label="Video shape">
+    <button id="wide" aria-pressed="true">Wide 16:9</button>
+    <button id="tall" aria-pressed="false">Vertical 9:16</button>
+  </div>
+  <button id="open" disabled>Open video</button>
+  <button id="install" class="go" hidden>Install as app</button>
+  <input id="file" type="file" accept="video/*,.mov,.mp4,.m4v,.webm,.mkv" hidden>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="view" width="1920" height="1080" aria-label="Preview of the video being recorded"></canvas>
+    <button id="next" class="go" hidden>Open your video</button>
+    <div id="pip" tabindex="0" role="group" aria-label="Video window. Click to play or pause, drag to move." hidden>
+      <i></i><i></i><i></i><i></i>
+      <span id="big"><svg viewBox="0 0 24 24"><path d="M7 4l14 8-14 8z"/></svg></span>
+    </div>
+    <div id="live" hidden>0:00</div>
+    <div id="count" hidden></div>
+    <div id="start" class="over">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path fill="#d8644b" d="M0 0h1600v900H0z"/><path fill="#c4523b" d="M0 640h1600v260H0z"/>
+        <circle cx="800" cy="390" r="330" fill="#e57d63"/>
+        <path fill="#2b2230" d="M430 900c10-190 140-270 370-270s360 80 370 270z"/>
+        <path fill="#3b2f42" d="M430 900c10-190 140-270 370-270-150 40-210 130-215 270z"/>
+        <path fill="#c98a66" d="M735 540h130v110c0 50-130 50-130 0z"/>
+        <path fill="#e8ab84" d="M660 330c0-110 60-170 140-170s140 60 140 170c0 130-60 230-140 230s-140-100-140-230z"/>
+        <path fill="#d9976f" d="M800 160c80 0 140 60 140 170 0 130-60 230-140 230 70-60 90-150 80-250-6-60-30-120-80-150z"/>
+        <path fill="#2b2230" d="M650 330c-20-140 60-210 160-206 100 0 165 70 142 206-14-60-40-92-70-106-70 28-150 26-196 4-20 24-32 56-36 102z"/>
+        <path d="M644 350c-20-290 332-290 312 0" fill="none" stroke="#f5f4f1" stroke-width="22"/>
+        <rect x="622" y="320" width="50" height="104" rx="24" fill="#f5f4f1"/><rect x="928" y="320" width="50" height="104" rx="24" fill="#d5d3cd"/>
+        <circle cx="748" cy="352" r="13" fill="#2b2230"/><circle cx="852" cy="352" r="13" fill="#2b2230"/>
+        <ellipse cx="800" cy="462" rx="30" ry="24" fill="#8a3b34"/>
+        <g id="artpip"><path fill="#a8432f" d="M124 124h380v220H124z"/><path fill="#2e6f78" d="M110 104h380v220H110z"/><path fill="#8cc9c4" d="M110 104h380v110H110z"/><path fill="#f3e3b5" d="M110 260q95-90 190-30t190-40v134H110z"/><circle cx="410" cy="156" r="24" fill="#fff6dc"/><path fill="#fff" d="M276 178l64 36-64 36z"/><path fill="none" stroke="#3b8cff" stroke-width="7" d="M110 104h380v220H110z"/><path fill="#fff" stroke="#3b8cff" stroke-width="5" d="M100 94h20v20h-20zM480 94h20v20h-20zM100 314h20v20h-20zM480 314h20v20h-20z"/></g>
+      </svg>
+      <div><p id="why">You on camera, your video in a window you can move. Nothing leaves this computer.</p><button id="on" class="go">Turn on camera</button></div>
+    </div>
+    <div id="msg" role="status" hidden></div>
+    <div id="drop">Drop your video here</div>
+  </div>
+</main>
+
+<footer>
+  <div class="row clip">
+    <button id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24"><path id="pi" d="M7 4l14 8-14 8z"/></svg></button>
+    <span id="now" class="t">0:00</span>
+    <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in the video" disabled>
+    <span id="dur" class="t">0:00</span>
+    <label>Video volume <input id="vol" type="range" min="0" max="1" step=".01"></label>
+  </div>
+  <div class="row set">
+    <label>Camera <select id="cams"><option>Off</option></select></label>
+    <label>Mic <select id="mics"><option>Off</option></select><span id="level" aria-hidden="true"><b></b></span></label>
+    <button id="phones" class="tog" aria-pressed="false">Headphones</button>
+    <button id="mirror" class="tog" aria-pressed="false">Mirror me</button>
+    <label>Zoom me <input id="zoom" type="range" min="1" max="2.5" step=".01"></label>
+    <button id="rec" disabled>Record</button>
+  </div>
+  <p id="tip" class="tip"></p>
+</footer>
+
+<section id="review" aria-label="Your recording" hidden>
+  <video id="result" controls playsinline></video>
+  <div class="row">
+    <input id="name" aria-label="File name" maxlength="120" autocomplete="off">
+    <span id="facts" class="t"></span>
+    <button id="save" class="go">Download</button>
+    <button id="again">Record another</button>
+    <p id="rmsg" class="tip" role="status" style="flex-basis:100%"></p>
+  </div>
+</section>
+<div id="wait" hidden><span>Finishing your video</span><progress id="bar" max="1" value="0"></progress></div>
+
+<video id="cam" class="src" muted playsinline></video>
+<video id="clip" class="src" playsinline preload="auto"></video>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LIB = "https://cdn.jsdelivr.net/npm/mediabunny@1.66.4/dist/bundles/mediabunny.min.mjs";
+const SIZE = {wide: [1920, 1080], tall: [1080, 1920]};
+const PLAY = "M7 4l14 8-14 8z", PAUSE = "M6 4h4v16H6zM14 4h4v16h-4z";
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+
+/* ---------- remembered settings ---------- */
+const P = {shape: "wide", cam: "", mic: "", phones: false, mirror: false, vol: .6, zoom: 1, px: 0, py: 0, pips: {}, ok: false};
+try { Object.assign(P, JSON.parse(localStorage.getItem("reaction-recorder") || "{}")); } catch {}
+if (P.v !== 2) Object.assign(P, {v: 2, cam: "", mic: ""}); // before v2 a pick was remembered even when it didn't take
+const keep = () => { try { localStorage.setItem("reaction-recorder", JSON.stringify(P)); } catch {} };
+
+const cam = $("cam"), clip = $("clip"), view = $("view"), stage = $("stage"), pip = $("pip");
+const g = view.getContext("2d", {alpha: false});
+let mode = "off", hasClip = false, clipURL = "", clipName = "";
+
+function setMode(m) {
+  mode = m; document.body.dataset.mode = m;
+  const busy = m === "rec" || m === "count", live = m !== "off";
+  $("start").hidden = live;
+  for (const id of ["wide", "tall", "cams", "mics", "phones"]) $(id).disabled = busy;
+  $("open").disabled = !live; $("rec").disabled = !live;
+  $("rec").textContent = m === "rec" ? "Stop" : m === "count" ? "Cancel" : "Record";
+  $("live").hidden = m !== "rec";
+  $("review").hidden = m !== "review"; $("wait").hidden = m !== "wait";
+  $("next").hidden = !live || hasClip || busy;
+}
+
+/* ---------- notices ---------- */
+let msgKey = "";
+function say(text, actions = [], key = "") {
+  const box = $("msg"); msgKey = key; box.replaceChildren(); box.hidden = !text;
+  if (!text) return;
+  const s = document.createElement("span"); s.textContent = text; box.append(s);
+  for (const [label, fn] of [...actions, ...(actions.length ? [] : [["OK", () => {}]])]) {
+    const b = document.createElement("button"); b.textContent = label;
+    b.onclick = () => { say(""); fn(); }; box.append(b);
+  }
+}
+
+/* ---------- camera and mic ---------- */
+let camTrack = null, micTrack = null, ac = null, mixOut, bus, clipGain, meter, micNode, wave;
+// exact, not ideal: with ideal the browser may hand back the system default instead of the one picked
+const vWant = (id = P.cam) => ({...(id && {deviceId: {exact: id}}), width: {ideal: P.shape === "tall" ? 3840 : 1920}, height: {ideal: P.shape === "tall" ? 2160 : 1080}, frameRate: {ideal: 30}});
+const aWant = (id = P.mic) => ({...(id && {deviceId: {exact: id}}), echoCancellation: !P.phones, noiseSuppression: !P.phones, autoGainControl: !P.phones});
+
+function audio() {
+  if (!ac) {
+    ac = new AudioContext({sampleRate: 48000});
+    mixOut = ac.createMediaStreamDestination();
+    bus = ac.createDynamicsCompressor(); // a limiter: shouting over the video won't distort the recording
+    bus.threshold.value = -3; bus.knee.value = 0; bus.ratio.value = 20; bus.attack.value = .003; bus.release.value = .1;
+    const trim = ac.createGain(); trim.gain.value = .82; bus.connect(trim); trim.connect(mixOut);
+    clipGain = ac.createGain(); clipGain.gain.value = P.vol;
+    ac.createMediaElementSource(clip).connect(clipGain);
+    clipGain.connect(ac.destination); clipGain.connect(bus);
+    meter = ac.createAnalyser(); meter.fftSize = 1024; wave = new Float32Array(1024);
+  }
+  if (ac.state !== "running") ac.resume().catch(() => {});
+}
+async function useCam(track) {
+  camTrack?.stop(); camTrack = track;
+  if (track.getSettings().frameRate < 24) await track.applyConstraints({width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 30}}).catch(() => {});
+  track.onended = () => say("Your camera disconnected. Plug it back in, then pick it again.");
+  cam.srcObject = new MediaStream([track]); await cam.play().catch(() => {});
+}
+function useMic(track) {
+  audio(); micNode?.disconnect(); micTrack?.stop(); micTrack = track;
+  track.onended = () => say("Your mic disconnected. Plug it back in, then pick it again.");
+  micNode = ac.createMediaStreamSource(new MediaStream([track]));
+  micNode.connect(meter); micNode.connect(bus);
+}
+async function devices() {
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  for (const [id, kind, track] of [["cams", "videoinput", camTrack], ["mics", "audioinput", micTrack]]) {
+    const cur = track?.getSettings().deviceId, sel = $(id);
+    const opts = all.filter(d => d.kind === kind && d.deviceId).map((d, i) => { const o = new Option(d.label || (kind === "videoinput" ? "Camera " : "Mic ") + (i + 1), d.deviceId); o.selected = d.deviceId === cur; return o; });
+    sel.replaceChildren(...(opts.length ? opts : [new Option("None found", "")]));
+  }
+}
+async function turnOn(quiet) {
+  const gum = c => navigator.mediaDevices.getUserMedia(c);
+  $("on").disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), {name: "NotAllowedError"});
+    let s;
+    const stop = e => { if (e.name === "NotAllowedError") throw e; };
+    s = await gum({video: vWant(), audio: aWant()}).catch(stop);
+    if (!s && (P.cam || P.mic)) { // a remembered camera or mic isn't plugged in today: use what is
+      const all = await navigator.mediaDevices.enumerateDevices().catch(() => []), here = id => all.some(d => d.deviceId === id) ? id : "";
+      s = await gum({video: vWant(here(P.cam)), audio: aWant(here(P.mic))}).catch(stop) || await gum({video: vWant(""), audio: aWant("")}).catch(stop);
+    }
+    if (!s) {
+      s = await gum({video: vWant("")});
+      say("No microphone found. You can still record, but only the video's sound will be in it.");
+    }
+    await useCam(s.getVideoTracks()[0]);
+    if (s.getAudioTracks()[0]) useMic(s.getAudioTracks()[0]); else audio();
+    P.ok = true; keep(); setMode("live"); devices();
+  } catch (e) {
+    if (!quiet) $("why").textContent =
+      e.name === "NotFoundError" ? "No camera found. Plug one in and try again." :
+      e.name === "NotReadableError" ? "Another app is using your camera. Close it and try again." :
+      "The camera is blocked here. Install this as an app from the Claude desktop app, open it, and allow the camera when it asks.";
+  }
+  $("on").disabled = false;
+}
+const turn = {video: 0, audio: 0};
+async function swap(kind, id) { // id: the one just picked, or nothing to reopen the current one with new settings
+  const video = kind === "video", me = ++turn[kind], use = id || (video ? camTrack : micTrack)?.getSettings().deviceId || "";
+  try {
+    const s = await navigator.mediaDevices.getUserMedia(video ? {video: vWant(use)} : {audio: aWant(use)}), t = s.getTracks()[0];
+    if (me !== turn[kind]) { t.stop(); return; } // picked again before this one opened
+    if (video) await useCam(t); else useMic(t);
+    if (id) { P[video ? "cam" : "mic"] = id; keep(); }
+  } catch { if (me === turn[kind]) say(video ? "That camera didn't start, so you're still on the last one." : "That mic didn't start, so you're still on the last one."); }
+  if (me === turn[kind]) devices();
+}
+$("on").onclick = () => turnOn(false);
+$("cams").onchange = e => { e.target.blur(); swap("video", e.target.value); };
+$("mics").onchange = e => { e.target.blur(); swap("audio", e.target.value); };
+navigator.mediaDevices?.addEventListener?.("devicechange", () => mode !== "off" && devices());
+addEventListener("pointerdown", () => ac && ac.state !== "running" && ac.resume(), true);
+
+/* ---------- the video being reacted to ---------- */
+function openFile(f) {
+  if (!f) return;
+  if (mode === "off") return say("Turn on your camera first, then open the video.");
+  if (clipURL) URL.revokeObjectURL(clipURL);
+  clipName = f.name; clip.src = clipURL = URL.createObjectURL(f);
+}
+const cantPlay = () => { if (!clip.getAttribute("src")) return; hasClip = false; pip.hidden = true; $("play").disabled = $("seek").disabled = true; setMode(mode); say(`"${clipName}" won't play here. Export it as an H.264 MP4 and open that.`); };
+clip.onerror = cantPlay;
+clip.onloadedmetadata = () => {
+  if (!clip.videoWidth) return cantPlay();
+  hasClip = true; pip.hidden = false; $("play").disabled = $("seek").disabled = false;
+  $("seek").max = clip.duration || 1; $("dur").textContent = mmss(clip.duration); clip.currentTime = 0;
+  setMode(mode); place();
+};
+const playing = () => {
+  const p = !clip.paused && !clip.ended;
+  $("pi").setAttribute("d", p ? PAUSE : PLAY); $("play").setAttribute("aria-label", p ? "Pause" : "Play"); $("big").hidden = p;
+};
+clip.onplay = clip.onpause = clip.onended = playing;
+function toggle() { if (!hasClip) return; audio(); clip.paused || clip.ended ? clip.play().catch(() => {}) : clip.pause(); }
+const skip = s => { if (hasClip) clip.currentTime = clamp(clip.currentTime + s, 0, clip.duration || 0); };
+$("open").onclick = $("next").onclick = () => $("file").click();
+$("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+$("play").onclick = toggle;
+$("seek").oninput = e => { clip.currentTime = +e.target.value; };
+$("seek").onchange = e => e.target.blur();
+$("vol").oninput = e => { P.vol = +e.target.value; if (clipGain) clipGain.gain.value = P.vol; keep(); };
+let depth = 0;
+addEventListener("dragenter", e => { e.preventDefault(); depth++; document.body.classList.add("drag"); });
+addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("drag"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); depth = 0; document.body.classList.remove("drag"); openFile(e.dataTransfer.files[0]); });
+
+/* ---------- picture-in-picture window: x, y, w as fractions of the frame ---------- */
+const box = {x: 0, y: 0, w: .3};
+const tallness = () => (view.width / view.height) / ((clip.videoWidth || 16) / (clip.videoHeight || 9)); // h = w * tallness
+function place() {
+  const k = tallness(), tall = P.shape === "tall", saved = P.pips[P.shape];
+  if (saved) Object.assign(box, saved);
+  else { box.w = Math.min(tall ? .62 : .38, (tall ? .34 : .56) / k); box.x = tall ? .05 : .03; box.y = tall ? .125 : .053; }
+  fit();
+}
+function fit() {
+  const k = tallness();
+  box.w = clamp(box.w, .1, Math.min(1, 1 / k));
+  box.x = clamp(box.x, 0, 1 - box.w); box.y = clamp(box.y, 0, 1 - box.w * k);
+  Object.assign(pip.style, {left: box.x * 100 + "%", top: box.y * 100 + "%", width: box.w * 100 + "%", height: box.w * k * 100 + "%"});
+}
+const keepBox = () => { P.pips[P.shape] = {...box}; keep(); };
+pip.onpointerdown = e => {
+  if (e.button) return;
+  e.stopPropagation(); pip.setPointerCapture(e.pointerId);
+  const r = stage.getBoundingClientRect(), k = tallness(), b0 = {...box}, sx = e.clientX, sy = e.clientY;
+  const corner = [...pip.querySelectorAll("i")].indexOf(e.target), left = corner === 0 || corner === 2, top = corner === 0 || corner === 1;
+  let moved = false;
+  pip.onpointermove = m => {
+    const dx = (m.clientX - sx) / r.width, dy = (m.clientY - sy) / r.height;
+    if (!moved && Math.hypot(m.clientX - sx, m.clientY - sy) < 4) return;
+    moved = true;
+    if (corner < 0) {
+      box.x = b0.x + dx; box.y = b0.y + dy;
+      const mx = view.width > view.height ? .03 : .05, my = mx * view.width / view.height, h = box.w * k;
+      for (const s of [mx, (1 - box.w) / 2, 1 - box.w - mx]) if (Math.abs(box.x - s) < .012) box.x = s;
+      for (const s of [my, (1 - h) / 2, 1 - h - my]) if (Math.abs(box.y - s) < .012) box.y = s;
+    } else {
+      const ax = left ? b0.x + b0.w : b0.x, ay = top ? b0.y + b0.w * k : b0.y;
+      const want = Math.max(b0.w + (left ? -dx : dx), b0.w + (top ? -dy : dy) / k);
+      box.w = clamp(want, .1, Math.min(left ? ax : 1 - ax, (top ? ay : 1 - ay) / k));
+      box.x = left ? ax - box.w : ax; box.y = top ? ay - box.w * k : ay;
+    }
+    fit();
+  };
+  pip.onpointerup = pip.onpointercancel = u => {
+    pip.onpointermove = pip.onpointerup = pip.onpointercancel = null;
+    if (moved) keepBox(); else if (u.type === "pointerup" && corner < 0) toggle();
+  };
+};
+stage.onpointerdown = e => { // drag your own picture to reframe it
+  if (e.button || mode === "off" || e.target.closest("button")) return;
+  const r = stage.getBoundingClientRect(), x0 = P.px, y0 = P.py, s = view.width / r.width, [ox, oy] = slack();
+  stage.setPointerCapture(e.pointerId);
+  stage.onpointermove = m => {
+    if (ox > 1) P.px = clamp(x0 + (m.clientX - e.clientX) * s / ox, -1, 1);
+    if (oy > 1) P.py = clamp(y0 + (m.clientY - e.clientY) * s / oy, -1, 1);
+  };
+  stage.onpointerup = stage.onpointercancel = () => { stage.onpointermove = stage.onpointerup = stage.onpointercancel = null; keep(); };
+};
+
+/* ---------- drawing the frame: what you see is what gets recorded ---------- */
+const scale = () => Math.max(view.width / cam.videoWidth, view.height / cam.videoHeight) * P.zoom;
+const slack = () => cam.videoWidth ? [(cam.videoWidth * scale() - view.width) / 2, (cam.videoHeight * scale() - view.height) / 2] : [0, 0];
+let last = 0, n = 0, quietSince = 0;
+function draw() {
+  const t = performance.now(); if (t - last < 14) return; last = t; n++;
+  if (mode === "off" || mode === "review" || mode === "wait") return;
+  const W = view.width, H = view.height;
+  if (cam.readyState >= 2 && cam.videoWidth) {
+    const [ox, oy] = slack();
+    g.save();
+    if (P.mirror) { g.translate(W, 0); g.scale(-1, 1); }
+    g.drawImage(cam, -ox + (P.mirror ? -P.px : P.px) * ox, -oy + P.py * oy, W + 2 * ox, H + 2 * oy);
+    g.restore();
+  } else { g.fillStyle = "#0c0d0e"; g.fillRect(0, 0, W, H); }
+  if (hasClip && clip.readyState >= 2) {
+    const x = box.x * W, y = box.y * H, w = box.w * W, h = box.w * tallness() * H;
+    g.save(); g.beginPath(); g.roundRect(x, y, w, h, Math.min(20, w / 12));
+    g.shadowColor = "#0008"; g.shadowBlur = 36; g.shadowOffsetY = 8; g.fillStyle = "#000"; g.fill();
+    g.shadowColor = "transparent"; g.clip(); g.drawImage(clip, x, y, w, h); g.restore();
+  }
+  if (n % 3) return;
+  if (hasClip) { $("now").textContent = mmss(clip.currentTime); if (document.activeElement !== $("seek")) $("seek").value = clip.currentTime; }
+  if (mode === "rec") $("live").textContent = mmss((t - began) / 1000);
+  if (micTrack && meter) {
+    meter.getFloatTimeDomainData(wave);
+    let p = 0; for (const v of wave) p = Math.max(p, Math.abs(v));
+    $("level").firstChild.style.transform = `scaleX(${p > 0 ? clamp(1 + 20 * Math.log10(p) / 54, 0, 1) : 0})`;
+    if (p > .002) { quietSince = t; if (msgKey === "quiet") say(""); }
+    else if (mode === "rec" && t - quietSince > 4000 && !msgKey) say("No sound from your mic. Check that it's on and that the right one is picked.", [], "quiet");
+  }
+}
+try { // a worker keeps time even when the window is behind others
+  const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),1000/30)"], {type: "text/javascript"})));
+  w.onmessage = draw; w.onerror = () => setInterval(draw, 33);
+} catch { setInterval(draw, 33); }
+
+/* ---------- a running copy on disk, so a crash can't eat a take ---------- */
+let dbp = null;
+const db = () => dbp ||= new Promise((ok, no) => { const r = indexedDB.open("reaction-recorder", 1); r.onupgradeneeded = () => { r.result.createObjectStore("takes", {keyPath: "id"}); r.result.createObjectStore("parts"); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (store, how, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(store, how), r = fn(t.objectStore(store)); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+const range = id => IDBKeyRange.bound([id, 0], [id, 1e9]);
+const forget = async id => { if (!id) return; try { await tx("parts", "readwrite", s => s.delete(range(id))); await tx("takes", "readwrite", s => s.delete(id)); } catch {} };
+async function lookBack() {
+  try {
+    const old = (await tx("takes", "readonly", s => s.getAll())).filter(t => Date.now() - t.seen > 8000 && t.id !== take?.id).sort((a, b) => b.id - a.id);
+    if (!old[0] || mode === "rec" || mode === "count" || mode === "wait" || mode === "review") return;
+    const at = new Date(old[0].id).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"});
+    say(old[1] ? `You have ${old.length} recordings that weren't downloaded. The newest is from ${at}.` : `You have a recording from ${at} that wasn't downloaded.`, [
+      ["Open it", async () => { const parts = await tx("parts", "readonly", s => s.getAll(range(old[0].id))); take = old[0]; chunks = parts; if (parts.length) finish(); else { await forget(take.id); take = null; say("That recording was empty."); } }],
+      // "Keep it" sits where "Delete it" was, so a double click can't delete anything
+      ["Delete it", () => say(`Delete the recording from ${at} for good?`, [["Yes, delete it", async () => { await forget(old[0].id); lookBack(); }], ["Keep it", lookBack]])]]);
+  } catch {}
+}
+
+/* ---------- recording ---------- */
+let mr = null, chunks = [], take = null, began = 0, timer = 0, out = null, ext = "mp4", outURL = "", saved = false;
+const TYPES = ["video/mp4;codecs=avc1.64002A,mp4a.40.2", "video/mp4;codecs=avc1.42E02A,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+function record() {
+  if (mode === "count") { clearInterval(timer); $("count").hidden = true; return setMode("live"); }
+  if (mode === "rec") return stop();
+  if (mode !== "live") return;
+  audio(); say(""); import(LIB).catch(() => {});
+  let left = 3; setMode("count"); $("count").hidden = false; $("count").textContent = left;
+  timer = setInterval(() => { if (--left) return void ($("count").textContent = left); clearInterval(timer); $("count").hidden = true; roll(); }, 800);
+}
+function roll() {
+  const mime = TYPES.find(t => MediaRecorder.isTypeSupported(t));
+  const s = new MediaStream([view.captureStream().getVideoTracks()[0], mixOut.stream.getAudioTracks()[0]]);
+  try { mr = new MediaRecorder(s, {mimeType: mime, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3, videoKeyFrameIntervalDuration: 1000}); }
+  catch { setMode("live"); return say("This window can't record video. Open the installed app from the Claude desktop app."); }
+  const me = mr, id = Date.now(); let i = 0, disk = true;
+  take = {id, mime: mr.mimeType || mime, shape: P.shape, seen: id}; chunks = []; quietSince = performance.now();
+  tx("takes", "readwrite", o => o.put(take)).catch(() => { disk = false; });
+  mr.ondataavailable = e => {
+    if (!e.data.size) return; chunks.push(e.data); const k = i++;
+    if (disk) tx("parts", "readwrite", o => o.put(e.data, [id, k])).then(() => tx("takes", "readwrite", o => o.put({...take, seen: Date.now()}))).catch(() => { disk = false; });
+  };
+  mr.onstop = () => { s.getVideoTracks()[0].stop(); if (me === mr) finish(); };
+  mr.onerror = () => { if (mr.state !== "inactive") mr.stop(); };
+  mr.start(1000); began = performance.now(); setMode("rec");
+}
+function stop() { clip.pause(); if (mr && mr.state !== "inactive") { setMode("wait"); mr.stop(); } }
+
+/* Browsers record MP4 in fragments, which editors like Premiere can choke on. This rewrites the same
+   picture and sound, with no quality loss, as a standard MP4. */
+async function tidy(raw) {
+  const M = await import(LIB), body = [], fixes = []; let end = 0;
+  const sink = new WritableStream({write({data, position}) {
+    if (position > end) throw new Error("gap in output");
+    const old = Math.min(data.length, end - position);
+    if (old) fixes.push([position, data.slice(0, old)]);
+    if (old < data.length) { body.push(new Blob([data.subarray(old)])); end += data.length - old; }
+  }});
+  const input = new M.Input({source: new M.BlobSource(raw), formats: M.ALL_FORMATS});
+  const output = new M.Output({format: new M.Mp4OutputFormat({fastStart: false}), target: new M.StreamTarget(sink, {chunked: true})});
+  const job = await M.Conversion.init({input, output});
+  if (!job.isValid || job.discardedTracks.length || !job.utilizedTracks.some(t => t.type === "video")) throw new Error("no picture in this file");
+  job.onProgress = p => { $("bar").value = p; };
+  await job.execute();
+  let b = new Blob(body); for (const [p, d] of fixes) b = new Blob([b.slice(0, p), d, b.slice(p + d.length)]);
+  return new Blob([b], {type: "video/mp4"});
+}
+async function finish() {
+  setMode("wait"); $("bar").value = 0; $("rmsg").textContent = ""; saved = false;
+  const raw = new Blob(chunks, {type: take.mime.split(";")[0]}); out = raw; ext = take.mime.includes("mp4") ? "mp4" : "webm";
+  if (ext === "mp4") try { out = await tidy(raw); } catch (e) { console.warn("kept the original file:", e); $("rmsg").textContent = "Saved in the browser's own MP4 format. If your editor won't open it, run it through HandBrake first."; }
+  else $("rmsg").textContent = "This computer records WebM here, not MP4. Some editors need it converted first.";
+  if (outURL) URL.revokeObjectURL(outURL);
+  const v = $("result"); v.src = outURL = URL.createObjectURL(out);
+  const plays = await new Promise(ok => { v.onloadeddata = () => ok(v.videoWidth > 0); v.onerror = () => ok(false); setTimeout(() => ok(v.videoWidth > 0), 15000); });
+  if (!plays && out.size < 20000) { // stopped before any picture was written
+    forget(take.id); v.removeAttribute("src"); take = null; setMode(camTrack ? "live" : "off");
+    return say("That recording was too short to save. Record a little longer.");
+  }
+  const d = new Date(take.id), z = x => String(x).padStart(2, "0");
+  $("name").value = `Reaction ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}`;
+  const facts = () => { $("facts").textContent = [isFinite(v.duration) && v.duration ? mmss(v.duration) : "", v.videoWidth ? v.videoWidth + " × " + v.videoHeight : "", ext.toUpperCase(), out.size > 1e9 ? (out.size / 1e9).toFixed(2) + " GB" : Math.max(1, Math.round(out.size / 1e6)) + " MB"].filter(Boolean).join(" · "); };
+  facts(); v.onloadedmetadata = facts; resetAgain(); setMode("review");
+}
+let downloads = null;
+$("save").onclick = async () => {
+  const filename = ($("name").value.replace(/[\/\\:*?"<>|]/g, "-").trim() || "Reaction") + "." + ext, note = $("rmsg");
+  try {
+    if (downloads) { $("save").disabled = true; await downloads.save({filename, data: out}); }
+    else if (self.claude) { note.textContent = "Downloads aren't available in this view. Your recording is kept: open the installed app and it will offer it back."; return; }
+    else { const a = document.createElement("a"); a.href = outURL; a.download = filename; a.click(); }
+    saved = true; note.textContent = `Saved as ${filename}. Look in your Downloads folder.`; resetAgain(); forget(take.id);
+  } catch (e) {
+    note.textContent = e?.code === "declined" ? "Not saved. Your recording is still here." : e?.code === "rate_limited" ? "Give it a moment, then press Download again." : "The download didn't go through. Your recording is still here, so try again.";
+  } finally { $("save").disabled = false; }
+};
+const resetAgain = () => { $("again").textContent = "Record another"; $("again").dataset.sure = ""; };
+$("again").onclick = async () => {
+  const id = take?.id;
+  if (!saved && !$("again").dataset.sure) { $("again").dataset.sure = 1; $("again").textContent = "Delete this take?"; $("rmsg").textContent = "You haven't downloaded this one. Press again to delete it and go back."; return; }
+  $("result").removeAttribute("src"); $("result").load(); URL.revokeObjectURL(outURL); outURL = ""; out = null; chunks = []; take = null;
+  setMode(camTrack ? "live" : "off");
+  await forget(id); lookBack(); // an older one may still be waiting
+};
+$("rec").onclick = record;
+let hid = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hid = mode === "rec" ? performance.now() : 0;
+  else if (hid && mode === "rec") { say(`This window was hidden for ${Math.round((performance.now() - hid) / 1000)} seconds. Check that part of the recording when you're done.`); hid = 0; }
+});
+addEventListener("beforeunload", e => { if (mode === "rec" || mode === "wait") e.preventDefault(); });
+
+/* ---------- the rest of the controls ---------- */
+function shape(s) {
+  P.shape = s; [view.width, view.height] = SIZE[s];
+  stage.style.setProperty("--r", view.width / view.height); document.body.classList.toggle("tall", s === "tall");
+  $("wide").setAttribute("aria-pressed", s === "wide"); $("tall").setAttribute("aria-pressed", s === "tall");
+  place(); keep();
+}
+$("wide").onclick = $("tall").onclick = e => { const was = P.shape; shape(e.currentTarget.id); if (camTrack && was !== P.shape) swap("video"); };
+const tip = () => { $("tip").textContent = "Space plays and pauses the video. Left and right arrows skip 5 seconds. " + (P.phones ? "Headphones on: your mic records at full quality." : "On speakers: echo removal keeps the video out of your mic."); };
+const press = (id, key, then) => { const b = $(id); b.setAttribute("aria-pressed", P[key]); b.onclick = () => { P[key] = !P[key]; b.setAttribute("aria-pressed", P[key]); keep(); then?.(); }; };
+press("mirror", "mirror"); press("phones", "phones", () => { tip(); if (micTrack) swap("audio"); });
+$("vol").value = P.vol; $("zoom").value = P.zoom;
+$("zoom").oninput = e => { P.zoom = +e.target.value; keep(); };
+
+const typing = e => e.target.closest?.("input:not([type=range]),select,textarea");
+addEventListener("keydown", e => {
+  if (mode === "off" || mode === "review" || mode === "wait" || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toggle(); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+    const d = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1, across = e.key === "ArrowLeft" || e.key === "ArrowRight";
+    if (e.shiftKey) { if (across) box.x += d * .01; else box.y += d * .01; fit(); keepBox(); e.preventDefault(); }
+    else if (across && !e.target.matches?.("input[type=range]")) { skip(d * 5); e.preventDefault(); }
+  }
+}, true);
+addEventListener("keyup", e => { if (e.code === "Space" && mode !== "off" && mode !== "review" && mode !== "wait" && !typing(e)) e.preventDefault(); }, true);
+
+function icon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  const rr = (a, b, w, h, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(a, b, w, h, r); x.fill(); };
+  x.beginPath(); x.roundRect(0, 0, 256, 256, 56); x.clip();
+  rr(0, 0, 256, 256, 0, "#d8644b"); x.fillStyle = "#2b2230"; x.beginPath(); x.ellipse(150, 262, 98, 84, 0, 0, 7); x.fill();
+  x.fillStyle = "#e8ab84"; x.beginPath(); x.ellipse(150, 130, 44, 54, 0, 0, 7); x.fill();
+  x.strokeStyle = "#f5f4f1"; x.lineWidth = 11; x.beginPath(); x.arc(150, 122, 54, Math.PI, 0); x.stroke();
+  rr(88, 112, 20, 42, 10, "#f5f4f1"); rr(192, 112, 20, 42, 10, "#f5f4f1");
+  rr(22, 26, 104, 66, 8, "#3b8cff"); rr(29, 33, 90, 52, 4, "#8cc9c4"); x.fillStyle = "#fff"; x.beginPath(); x.moveTo(64, 44); x.lineTo(90, 59); x.lineTo(64, 74); x.fill();
+  x.fillStyle = "#ff3f30"; x.beginPath(); x.arc(212, 44, 20, 0, 7); x.fill();
+  return c.toDataURL("image/png");
+}
+async function host() {
+  if (!self.claude?.use) return;
+  claude.use("downloads").then(d => { downloads = d; }).catch(() => {});
+  claude.use("permissions").then(async p => { if (p && mode === "off" && await p.state("camera") === "granted") turnOn(true); }).catch(() => {});
+  try {
+    const d = await claude.use("desktop"); if (!d) return;
+    if (d.window) {
+      d.app.dock.setIcon(icon()).catch(() => {});
+      d.window.setOptions({width: 1200, height: 860, minWidth: 700, minHeight: 600, backgroundColor: "#191a1c"}).catch(() => {});
+    } else {
+      const offer = s => { const open = s === "installed" && d.install.open, b = $("install"); if (s === "opened" || s === "cancelled") return; b.hidden = !(open || s === "available"); b.textContent = open ? "Open the app" : "Install as app"; b.onclick = () => d.install[open ? "open" : "request"]().then(offer, () => {}); };
+      offer(await d.install.state());
+    }
+  } catch {}
+}
+shape(P.shape); setMode("off"); tip(); playing(); host();
+if (P.ok) turnOn(true); // it has worked here before, so the camera comes on with the app
+lookBack();
+}
+</script>
+</body>
+</html>

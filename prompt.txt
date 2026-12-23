@@ -1,0 +1,27 @@
+Make me a desktop app called "Reaction recorder" as a Claude artifact that I will install on this computer (Windows PC or Mac) with Install as app. It records me on camera while I watch, pause and play a video.
+
+IF reaction-recorder.html IS ATTACHED OR IN THIS FOLDER
+I got this file from Dylan Watkins (@dylan_j_watkins). Before you use it, read all of it. Tell me in plain words what it does, what it connects to, and anything that looks wrong. Then ask me if I want to turn on the camera, microphone, downloads and desktop install. If I say yes to all four, use the code exactly as it is, unless I ask you to fix something, and go to PUBLISHING. If I say no to any of them, tell me what won't work without it.
+
+IF NOT, BUILD IT AS ONE HTML PAGE
+
+What I see
+- My camera fills the frame. A video I pick from my computer sits on top in a picture-in-picture window. What I see is exactly what gets recorded, minus the window's outline and handles.
+- Wide 16:9 (1920x1080) or vertical 9:16 (1080x1920), 30 fps.
+- Click the window or press Space to play or pause. Drag to move, drag corners to resize. Arrow keys skip 5 seconds. Space must never press a button that has focus.
+- A seek bar, video volume, camera picker, mic picker with a level bar, Zoom me, Mirror me (off by default) and a Headphones button. Dark look, big preview.
+- Record gives a 3-2-1 countdown, then a timer and a Stop button. After Stop, show the take with a file name box, Download, and Record another. Ask before deleting a take I have not downloaded.
+
+How to build it
+- Ask for the camera and mic from a button click. After it has worked once, turn them on when the app opens. Remember my settings.
+- Draw camera and video to one canvas, timed by a web worker. Record that canvas plus a mix of my mic and the video's sound, with a limiter so loud moments do not distort.
+- Camera and mic pickers must use deviceId {exact}, never {ideal}, or the choice jumps back to the computer's default. If a pick fails, stay on the last one and say so. If a remembered one is unplugged, use what is there.
+- Headphones on: turn off echo cancellation, noise suppression and auto gain. Off: turn them on.
+- Record MP4 with H.264 and AAC, 12 Mbps, videoKeyFrameIntervalDuration 1000, one-second chunks. After Stop, rewrite it as a standard, non-fragmented MP4 without re-encoding, using mediabunny 1.66.4 from cdn.jsdelivr.net. If that fails or has no picture, keep the original file.
+- Save each chunk to IndexedDB while recording. If the app closes mid-take, offer the take back next time.
+- Warn me if my mic is silent for 4 seconds while recording, or if a video will not play.
+
+PUBLISHING
+- Read the current instructions for these page capabilities: camera, microphone, downloads, desktop. Publish the page, then turn on the ones I said yes to. If you haven't asked me yet, ask first. The app needs all four to work. Save files through the downloads capability. Do not ask for full access to my computer.
+- Keep it private to me.
+- Then tell me, step by step, how to install it as an app on this computer (ask me Mac or Windows if you can't tell) and allow the camera and mic, including any Windows or Mac privacy setting. Finish by having me record a 10 second test and download it.
